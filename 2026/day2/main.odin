@@ -38,7 +38,7 @@ calculate_all_distances :: proc() -> map[byte]map[byte]int {
 	return distances_map
 }
 
-part1_ :: proc(data: []byte, distances_map: map[byte]map[byte]int) -> int {
+calculate_total_distance :: proc(data: []byte, distances_map: map[byte]map[byte]int) -> int {
 
 	distance: int = 0
 	current_index := 0
@@ -66,10 +66,12 @@ main :: proc() {
 		// data = transmute([]byte)string("roygbv")
 		// data = transmute([]byte)string("vbgyor")
 		// data = transmute([]byte)string("vvvvvv")
+		data = transmute([]byte)string("vrvbvg")
+		data = transmute([]byte)string("roygbvroygbvroygbv")
 		// data = transmute([]byte)string("rybryb")
 
 	} else {
-		input_path: string = "../../advent-of-code-input/2026/day2/input.txt"
+		input_path: string = "../../../advent-of-code-input/2026/day2/input.txt"
 		err: os.Error
 		data, err = os.read_entire_file(input_path, context.allocator)
 		if err != nil {
@@ -79,7 +81,52 @@ main :: proc() {
 	}
 
 	distances_map := calculate_all_distances()
+	fmt.println(distances_map)
 
-	distance := part1_(data, distances_map)
-	fmt.println(distance)
+	counts := make(map[byte]int)
+
+	for byte in data {
+		if (byte == 10) {
+			// new line character, skip
+			continue
+		}
+		counts[byte] += 1
+	}
+	fmt.println(counts)
+
+	current_waypoint := waypoints[0]
+
+	total_distance := 0
+	for i := 0; i < 20; i += 1 {
+
+		target_waypoint: byte
+		biggest_distance := 0
+		for waypoint, counter in counts {
+			distance := distances_map[current_waypoint][waypoint]
+			if distance > biggest_distance {
+				biggest_distance = distance
+				target_waypoint = waypoint
+			}
+		}
+
+		if (current_waypoint == target_waypoint) {
+			total_distance += biggest_distance * counts[target_waypoint]
+			counts[target_waypoint] = 0
+		} else {
+			total_distance += biggest_distance
+			counts[target_waypoint] -= 1
+		}
+
+		if counts[target_waypoint] == 0 {
+			delete_key(&counts, target_waypoint)
+		}
+
+		current_waypoint = target_waypoint
+
+		if len(counts) == 0 {
+			break
+		}
+
+	}
+	fmt.println(total_distance)
 }
