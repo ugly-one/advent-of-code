@@ -3,6 +3,7 @@ package helpers
 import "core:strings"
 import "core:fmt"
 import "core:os"
+
 Load :: proc(day: uint) -> []string {
 
 	input_path: string = fmt.tprintf("../../../advent-of-code-input/2026/day%d/input.txt", day)
@@ -25,4 +26,23 @@ Load :: proc(day: uint) -> []string {
 		}
 	}
 	return filtered[:]
+}
+
+Run_test :: proc(test: string, fn: proc([]string) -> int, expected: int) -> bool {
+	lines := strings.split_lines(test)
+
+	result := fn(lines)
+
+	fmt.println("RUNNING TEST...")
+	fmt.print("input: ")
+	fmt.println(test)
+
+	if expected == result {
+		fmt.println("OK")
+		return true
+	}
+
+	fmt.println("FAIL")
+	return false
+
 }
