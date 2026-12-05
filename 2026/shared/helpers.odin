@@ -42,7 +42,7 @@ Run_test :: proc(test: string, fn: proc([]string) -> int, expected: int) -> bool
 		return true
 	}
 
-	fmt.println("FAIL")
+	fmt.printfln("FAIL. Expected: %d. Got: %d", expected, result)
 	return false
 
 }
