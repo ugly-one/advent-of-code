@@ -5,6 +5,16 @@ import "core:fmt"
 import "core:strings"
 
 main :: proc() {
+	when ODIN_DEBUG {
+		min_level := log.Level.Debug
+	} else {
+		min_level := log.Level.Info
+	}
+	opts :=
+		log.Default_Console_Logger_Opts -
+		{.Line, .Procedure, .Time, .Date, .Short_File_Path, .Level}
+	logger := log.create_console_logger(min_level, opts)
+	context.logger = logger
 }
 
 part1 :: proc(lines: []string) -> int {

@@ -5,7 +5,6 @@ import "core:fmt"
 import "core:os"
 
 Load :: proc(day: uint) -> []string {
-
 	input_path: string = fmt.tprintf("../../../advent-of-code-input/2026/day%d/input.txt", day)
 	err: os.Error
 	data: []byte
@@ -28,21 +27,20 @@ Load :: proc(day: uint) -> []string {
 	return filtered[:]
 }
 
-Run_test :: proc(test: string, fn: proc([]string) -> int, expected: int) -> bool {
-	lines := strings.split_lines(test)
-
-	result := fn(lines)
-
-	fmt.println("RUNNING TEST...")
-	fmt.print("input: ")
-	fmt.println(test)
+Run_lines :: proc(input: []string, fn: proc([]string) -> int, expected: int) -> bool {
+	fmt.printfln("#### RUNNING. input: %s", input)
+	result := fn(input[:])
 
 	if expected == result {
-		fmt.println("OK")
+		fmt.println("#### OK")
 		return true
 	}
 
 	fmt.printfln("FAIL. Expected: %d. Got: %d", expected, result)
 	return false
+}
 
+Run_line :: proc(input: string, fn: proc([]string) -> int, expected: int) -> bool {
+	lines : [1]string = { input }
+    return Run_lines(lines[:], fn, expected)
 }
