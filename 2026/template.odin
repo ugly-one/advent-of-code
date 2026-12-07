@@ -18,6 +18,3 @@ main :: proc() {
 	context.logger = logger
 }
 
-part1 :: proc(lines: []string) -> int {
-	return 0
-}
