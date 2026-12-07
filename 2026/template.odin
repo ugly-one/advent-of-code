@@ -1,5 +1,6 @@
 package main
 
+import "core:log"
 import helpers "../shared"
 import "core:fmt"
 import "core:strings"
