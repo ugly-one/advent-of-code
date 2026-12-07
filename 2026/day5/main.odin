@@ -65,7 +65,10 @@ main :: proc() {
 		Octal{},
 		Backspace{},
 	}
-	sum := run(operations)
+	sum := run_part1(operations)
+	fmt.println(sum)
+
+	sum = run_part2(operations)
 	fmt.println(sum)
 
 	operations = []Operation {
@@ -79,7 +82,10 @@ main :: proc() {
 		Multiply{value = 8},
 		Append{value = 7},
 	}
-	sum = run(operations)
+	sum = run_part1(operations)
+	fmt.println(sum)
+
+    sum = run_part2(operations)
 	fmt.println(sum)
 }
 
@@ -97,6 +103,31 @@ press :: proc(
 		new_number := execute_press(current_number, operation)
 		all_generated_numbers[new_number] = true
 		press(new_number, pressed_counter + 1, operations, all_generated_numbers)
+	}
+}
+
+press_part2 :: proc(
+	current_number: int,
+	pressed_counter: int,
+	operations: []Operation,
+	all_generated_numbers: ^map[int]int,
+    sum: int
+) {
+    // log.debug(sum)
+    // log.debug(all_generated_numbers)
+	for operation in operations {
+		new_number := execute_press(current_number, operation)
+		if new_number > 9999 {
+			continue
+		}
+
+		new_pressed_counter := pressed_counter + 1
+
+		value, ok := all_generated_numbers[new_number]
+		if !ok {
+			all_generated_numbers[new_number] = new_pressed_counter
+			press_part2(new_number, new_pressed_counter, operations, all_generated_numbers, sum + new_number)
+		}
 	}
 }
 
@@ -141,15 +172,26 @@ execute_press :: proc(number: int, operation: Operation) -> int {
 	return 0
 }
 
-run :: proc(operations: []Operation) -> int {
+run_part1 :: proc(operations: []Operation) -> int {
 	log.debug(operations)
 
 	result := make(map[int]bool)
 	result[0] = true
 	press(0, 0, operations, &result)
 
-	fmt.println(result)
+	sum := 0
+	for press, _ in result {
+		sum += press
+	}
 
+	return sum
+}
+
+run_part2 :: proc(operations: []Operation) -> int {
+
+	result := make(map[int]int)
+
+	press_part2(0, 0, operations, &result, 0)
 	sum := 0
 	for press, _ in result {
 		sum += press
