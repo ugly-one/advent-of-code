@@ -4,8 +4,12 @@ import "core:strings"
 import "core:fmt"
 import "core:os"
 
-Load :: proc(day: uint) -> []string {
-	input_path: string = fmt.tprintf("../../../advent-of-code-input/2026/day%d/input.txt", day)
+Load :: proc(day: uint, test: bool = false) -> []string {
+    filename := "input"
+    if test {
+        filename = "test_input"
+    }
+	input_path: string = fmt.tprintf("../../../advent-of-code-input/2026/day%d/%s.txt", day, filename)
 	err: os.Error
 	data: []byte
 	data, err = os.read_entire_file(input_path, context.allocator)
