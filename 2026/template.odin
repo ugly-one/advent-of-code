@@ -16,5 +16,9 @@ main :: proc() {
 		{.Line, .Procedure, .Time, .Date, .Short_File_Path, .Level}
 	logger := log.create_console_logger(min_level, opts)
 	context.logger = logger
+
+    input := helpers.Load(DAY, test = true)
+
+    log.debug(input)
 }
 
