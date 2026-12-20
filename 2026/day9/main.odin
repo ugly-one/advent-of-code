@@ -79,42 +79,7 @@ Status :: enum {
 	Unknown,
 }
 
-
-main :: proc() {
-	when ODIN_DEBUG {
-		min_level := log.Level.Debug
-	} else {
-		min_level := log.Level.Info
-	}
-	opts :=
-		log.Default_Console_Logger_Opts -
-		{.Line, .Procedure, .Time, .Date, .Short_File_Path, .Level}
-	logger := log.create_console_logger(min_level, opts)
-	context.logger = logger
-
-	input := helpers.Load(9, test = false, input_id = 3)
-
-	log.debug(input)
-
-	width := len(input[0])
-	height := len(input)
-
-	mainboard_data := make([]rune, width * height)
-
-	log.debug(width, height)
-	for line, row_index in input {
-		for rune, column_index in line {
-			mainboard_data[row_index * width + column_index] = rune
-		}
-	}
-
-	mainboard := Mainboard {
-		data   = mainboard_data,
-		width  = width,
-		height = height,
-	}
-
-	print(&mainboard)
+reconstruct :: proc(mainboard : ^Mainboard) {
 
 	tiles_to_check: queue.Queue(Tile)
 
@@ -122,9 +87,9 @@ main :: proc() {
 	defer (queue.destroy(&tiles_to_check))
 
 	// add all damaged traces to be checked
-	for row_index:=0; row_index < height; row_index += 1{
-		for column_index:=0; column_index < width; column_index +=1 {
-			ok, value := try_get_value(&mainboard, column_index, row_index)
+	for row_index:=0; row_index < mainboard.height; row_index += 1{
+		for column_index:=0; column_index < mainboard.width; column_index +=1 {
+			ok, value := try_get_value(mainboard, column_index, row_index)
 			if value == '.' {
 				queue.push_back(
 					&tiles_to_check,
@@ -148,10 +113,10 @@ main :: proc() {
 
 		log.debugf("checking x:%d, y:%d", tile.col, tile.row)
 
-		is_tile_above, tile_above := try_get_value(&mainboard, tile.col, tile.row - 1)
-		is_tile_below, tile_below := try_get_value(&mainboard, tile.col, tile.row + 1)
-		is_tile_left, tile_left := try_get_value(&mainboard, tile.col - 1, tile.row)
-		is_tile_right, tile_right := try_get_value(&mainboard, tile.col + 1, tile.row)
+		is_tile_above, tile_above := try_get_value(mainboard, tile.col, tile.row - 1)
+		is_tile_below, tile_below := try_get_value(mainboard, tile.col, tile.row + 1)
+		is_tile_left, tile_left := try_get_value(mainboard, tile.col - 1, tile.row)
+		is_tile_right, tile_right := try_get_value(mainboard, tile.col + 1, tile.row)
 
 		statuses: [4]Status
 		// 0 above, 1 right, 2, below, 3 left
@@ -223,57 +188,95 @@ main :: proc() {
 
 		if walls_counts == 2 {
 			if statuses[0] == .Wall && statuses[1] == .Wall {
-				set(&mainboard, tile.col, tile.row, '7', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, '7', &tiles_to_check)
 			}
 
 			if statuses[0] == .Wall && statuses[2] == .Wall {
-				set(&mainboard, tile.col, tile.row, '-', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, '-', &tiles_to_check)
 			}
 
 			if statuses[0] == .Wall && statuses[3] == .Wall {
-				set(&mainboard, tile.col, tile.row, 'F', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, 'F', &tiles_to_check)
 			}
 
 			if statuses[1] == .Wall && statuses[2] == .Wall {
-				set(&mainboard, tile.col, tile.row, 'J', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, 'J', &tiles_to_check)
 			}
 
 			if statuses[1] == .Wall && statuses[3] == .Wall {
-				set(&mainboard, tile.col, tile.row, '|', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, '|', &tiles_to_check)
 			}
 
 			if statuses[2] == .Wall && statuses[3] == .Wall {
-				set(&mainboard, tile.col, tile.row, 'L', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, 'L', &tiles_to_check)
 			}
 		}
         else if horizontal_counts == 2 {
-			set(&mainboard, tile.col, tile.row, '-', &tiles_to_check)
+			set(mainboard, tile.col, tile.row, '-', &tiles_to_check)
 		}
         else if vertical_counts == 2 {
-			set(&mainboard, tile.col, tile.row, '|', &tiles_to_check)
+			set(mainboard, tile.col, tile.row, '|', &tiles_to_check)
 		} 
         else if vertical_counts == 1 && horizontal_counts == 1 {
 
 			if statuses[0] == .VerticalConnection && statuses[1] == .HorizontalConnection {
-				set(&mainboard, tile.col, tile.row, 'L', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, 'L', &tiles_to_check)
 			}
 
 			if statuses[2] == .VerticalConnection && statuses[1] == .HorizontalConnection {
-				set(&mainboard, tile.col, tile.row, 'F', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, 'F', &tiles_to_check)
 			}
 
 			if statuses[0] == .VerticalConnection && statuses[3] == .HorizontalConnection {
-				set(&mainboard, tile.col, tile.row, 'J', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, 'J', &tiles_to_check)
 			}
 
 			if statuses[2] == .VerticalConnection && statuses[3] == .HorizontalConnection {
-				set(&mainboard, tile.col, tile.row, '7', &tiles_to_check)
+				set(mainboard, tile.col, tile.row, '7', &tiles_to_check)
 			}
         }
 	}
 
+	print(mainboard)
+}
+
+main :: proc() {
+	when ODIN_DEBUG {
+		min_level := log.Level.Debug
+	} else {
+		min_level := log.Level.Info
+	}
+	opts :=
+		log.Default_Console_Logger_Opts -
+		{.Line, .Procedure, .Time, .Date, .Short_File_Path, .Level}
+	logger := log.create_console_logger(min_level, opts)
+	context.logger = logger
+
+	input := helpers.Load(9, test = false, input_id = 3)
+
+	log.debug(input)
+
+	width := len(input[0])
+	height := len(input)
+
+	mainboard_data := make([]rune, width * height)
+
+	log.debug(width, height)
+	for line, row_index in input {
+		for rune, column_index in line {
+			mainboard_data[row_index * width + column_index] = rune
+		}
+	}
+
+	mainboard := Mainboard {
+		data   = mainboard_data,
+		width  = width,
+		height = height,
+	}
+
 	print(&mainboard)
 
+    reconstruct(&mainboard)
 
     print_time := get_print_time(&mainboard)
     fmt.println(print_time)
