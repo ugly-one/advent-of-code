@@ -16,6 +16,7 @@ Mainboard :: struct {
 	data:   []rune,
 	width:  int,
 	height: int,
+    walls_count: int
 }
 
 print :: proc(mainboard: ^Mainboard) {
@@ -48,7 +49,7 @@ try_get_value :: proc(mainboard: ^Mainboard, x: int, y: int) -> (bool, rune) {
 
 try_enqueue :: proc(mainboard: ^Mainboard, x: int, y: int, tiles_to_check: ^queue.Queue(Tile)) {
 	if ok, value := try_get_value(mainboard, x, y); ok {
-		log.debugf("enqueued x:%d y:%d", x, y)
+		// log.debugf("enqueued x:%d y:%d", x, y)
 		if value == '.' {
 			queue.push_front(tiles_to_check, Tile{value = value, row = y, col = x})
 		}
@@ -79,25 +80,28 @@ Status :: enum {
 	Unknown,
 }
 
-reconstruct :: proc(mainboard : ^Mainboard) {
+add_damaged_traces :: proc(mainboard: ^Mainboard, tiles_to_check: ^queue.Queue(Tile)) {
+	for row_index := 0; row_index < mainboard.height; row_index += 1 {
+		for column_index := 0; column_index < mainboard.width; column_index += 1 {
+			ok, value := try_get_value(mainboard, column_index, row_index)
+			if value == '.' {
+				queue.push_back(
+					tiles_to_check,
+					Tile{value = value, row = row_index, col = column_index},
+				)
+			}
+		}
+	}
+}
+
+reconstruct :: proc(mainboard: ^Mainboard) {
 
 	tiles_to_check: queue.Queue(Tile)
 
 	queue.init(&tiles_to_check)
 	defer (queue.destroy(&tiles_to_check))
 
-	// add all damaged traces to be checked
-	for row_index:=0; row_index < mainboard.height; row_index += 1{
-		for column_index:=0; column_index < mainboard.width; column_index +=1 {
-			ok, value := try_get_value(mainboard, column_index, row_index)
-			if value == '.' {
-				queue.push_back(
-					&tiles_to_check,
-					Tile{value = value, row = row_index, col = column_index},
-				)
-			}
-		}
-	}
+	add_damaged_traces(mainboard, &tiles_to_check)
 
 	// try fixing damaged traces until we run out of tiles to check
 	for {
@@ -111,7 +115,7 @@ reconstruct :: proc(mainboard : ^Mainboard) {
 			continue
 		}
 
-		log.debugf("checking x:%d, y:%d", tile.col, tile.row)
+		// log.debugf("checking x:%d, y:%d", tile.col, tile.row)
 
 		is_tile_above, tile_above := try_get_value(mainboard, tile.col, tile.row - 1)
 		is_tile_below, tile_below := try_get_value(mainboard, tile.col, tile.row + 1)
@@ -210,14 +214,11 @@ reconstruct :: proc(mainboard : ^Mainboard) {
 			if statuses[2] == .Wall && statuses[3] == .Wall {
 				set(mainboard, tile.col, tile.row, 'L', &tiles_to_check)
 			}
-		}
-        else if horizontal_counts == 2 {
+		} else if horizontal_counts == 2 {
 			set(mainboard, tile.col, tile.row, '-', &tiles_to_check)
-		}
-        else if vertical_counts == 2 {
+		} else if vertical_counts == 2 {
 			set(mainboard, tile.col, tile.row, '|', &tiles_to_check)
-		} 
-        else if vertical_counts == 1 && horizontal_counts == 1 {
+		} else if vertical_counts == 1 && horizontal_counts == 1 {
 
 			if statuses[0] == .VerticalConnection && statuses[1] == .HorizontalConnection {
 				set(mainboard, tile.col, tile.row, 'L', &tiles_to_check)
@@ -234,10 +235,150 @@ reconstruct :: proc(mainboard : ^Mainboard) {
 			if statuses[2] == .VerticalConnection && statuses[3] == .HorizontalConnection {
 				set(mainboard, tile.col, tile.row, '7', &tiles_to_check)
 			}
-        }
+		}
+	}
+}
+
+part1 :: proc(width: int, height: int, mainboard_data: []rune) {
+
+	mainboard := Mainboard {
+		data   = mainboard_data,
+		width  = width,
+		height = height,
 	}
 
-	print(mainboard)
+	reconstruct(&mainboard)
+
+	print_time := get_print_time(&mainboard)
+	fmt.println(print_time)
+}
+
+init_direction :: proc(field : rune) -> [2]int {
+
+	direction := [2]int{0, 0}
+
+	switch field {
+	case '-':
+		direction = [2]int{1, 0}
+	case '|':
+		direction = [2]int{0, 1}
+	case 'J':
+		direction = [2]int{0, -1}
+	case 'F':
+		direction = [2]int{1, 0}
+	case 'L':
+		direction = [2]int{1, 0}
+	case '7':
+		direction = [2]int{-1, 0}
+	}
+
+    return direction
+}
+
+get_new_direction :: proc(field : rune, previous_direction : [2]int) -> [2]int {
+
+	direction := [2]int{0, 0}
+
+	switch field {
+	case '-':
+		return previous_direction
+	case '|':
+		return previous_direction
+	case 'J':
+		if previous_direction.x == 0 {
+            return [2]int {-1, 0}
+        }
+        return [2]int { 0, -1 }
+	case 'F':
+		if previous_direction.x == 0 {
+            return [2]int {1, 0}
+        }
+        return [2]int { 0, 1 }
+	case 'L':
+		if previous_direction.x == 0 {
+            return [2]int {1, 0}
+        }
+        return [2]int { 0, -1 }
+	case '7':
+		if previous_direction.x == 0 {
+            return [2]int {-1, 0}
+        }
+        return [2]int { 0, 1 }
+	}
+
+    return previous_direction
+}
+
+is_circle :: proc(mainboard: ^Mainboard) -> bool {
+
+	// pick first non-broken field
+	// pick a direction
+	// walk the traces, count visited fields until the starting field is encountered or a broken trace encountered
+
+	start_pos: int
+	start_field: rune
+
+	for start_pos = 0; start_pos < mainboard.height * mainboard.width; start_pos += 1 {
+		field := mainboard.data[start_pos]
+		if field != '.' && field != '#' {
+			start_field = mainboard.data[start_pos]
+			break
+		}
+	}
+
+    direction := init_direction(start_field)
+    current_pos := start_pos
+    current_field := mainboard.data[current_pos]
+    visited_fields := 0
+
+    log.debug(current_pos)
+    for {
+        current_pos = current_pos + (direction.y * mainboard.width + direction.x)
+        visited_fields += 1
+        previous_field := current_field
+        current_field = mainboard.data[current_pos]
+
+        log.debug(current_pos, visited_fields)
+        if visited_fields > mainboard.width * mainboard.height {
+            return false
+        }
+        if current_pos == start_pos && visited_fields == mainboard.width * mainboard.height  - mainboard.walls_count {
+            return true
+        }
+
+        if current_field == '.' || current_field == '#' 
+        {
+            log.debug("can't go further")
+            return false
+        }
+
+        direction = get_new_direction(current_field, direction)
+
+    }
+	return false
+}
+
+part2 :: proc(width: int, height: int, mainboard_data: []rune, walls_count : int) {
+
+	mainboard := Mainboard {
+		data   = mainboard_data,
+		width  = width,
+		height = height,
+        walls_count = walls_count
+	}
+
+	reconstruct(&mainboard)
+	mainboard.data[1 * mainboard.width + 2] = '|'
+	reconstruct(&mainboard)
+	log.debug("AFTER manually setting one field")
+	print(&mainboard)
+    log.debug(is_circle(&mainboard))
+
+    mainboard.data[3 * mainboard.width + 1] = '7'
+	reconstruct(&mainboard)
+	log.debug("AFTER reconstructing again")
+	print(&mainboard)
+    log.debug(is_circle(&mainboard))
 }
 
 main :: proc() {
@@ -252,60 +393,55 @@ main :: proc() {
 	logger := log.create_console_logger(min_level, opts)
 	context.logger = logger
 
-	input := helpers.Load(9, test = false, input_id = 3)
+	input := helpers.Load(9, test = true, input_id = 1)
 
-	log.debug(input)
+	// log.debug(input)
 
 	width := len(input[0])
 	height := len(input)
 
 	mainboard_data := make([]rune, width * height)
 
+    walls_count := 0
 	log.debug(width, height)
 	for line, row_index in input {
 		for rune, column_index in line {
 			mainboard_data[row_index * width + column_index] = rune
+            if rune == '#' {
+                walls_count += 1
+            }
 		}
 	}
 
-	mainboard := Mainboard {
-		data   = mainboard_data,
-		width  = width,
-		height = height,
-	}
+	part1(width, height, mainboard_data)
 
-	print(&mainboard)
-
-    reconstruct(&mainboard)
-
-    print_time := get_print_time(&mainboard)
-    fmt.println(print_time)
+	part2(width, height, mainboard_data, walls_count)
 }
 
-get_print_time :: proc(mainboard : ^Mainboard) -> int {
+get_print_time :: proc(mainboard: ^Mainboard) -> int {
 
-    total_time := 0
-    base_times := make(map[rune]int)
-    base_times['|'] = 2
-    base_times['-'] = 3
-    base_times['F'] = 5
-    base_times['7'] = 7
-    base_times['L'] = 11
-    base_times['J'] = 13
+	total_time := 0
+	base_times := make(map[rune]int)
+	base_times['|'] = 2
+	base_times['-'] = 3
+	base_times['F'] = 5
+	base_times['7'] = 7
+	base_times['L'] = 11
+	base_times['J'] = 13
 
-    for tile, index in mainboard.data {
-        position_factor := 1
+	for tile, index in mainboard.data {
+		position_factor := 1
 
-        row := index / mainboard.width
-        column := index % mainboard.width
+		row := index / mainboard.width
+		column := index % mainboard.width
 
-        position_factor += row
+		position_factor += row
 
-        position_factor += column * 1000
+		position_factor += column * 1000
 
-        total_time += base_times[tile] * position_factor
-    }
-    return total_time
+		total_time += base_times[tile] * position_factor
+	}
+	return total_time
 }
 set :: proc(
 	mainboard: ^Mainboard,
