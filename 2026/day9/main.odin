@@ -4,6 +4,7 @@ import helpers "../shared"
 import "core:container/queue"
 import "core:fmt"
 import "core:log"
+import "core:slice"
 import "core:strings"
 
 Tile :: struct {
@@ -13,11 +14,14 @@ Tile :: struct {
 }
 
 Mainboard :: struct {
-	data:   []rune,
-	width:  int,
-	height: int,
-    walls_count: int
+	data:        []rune,
+	width:       int,
+	height:      int,
+	walls_count: int,
 }
+
+
+traces := [6]rune{'-', '|', 'L', 'F', 'J', '7'}
 
 print :: proc(mainboard: ^Mainboard) {
 	mainboard_string_builder := strings.builder_make()
@@ -35,6 +39,14 @@ print :: proc(mainboard: ^Mainboard) {
 
 	mainboard_string := strings.to_string(mainboard_string_builder)
 	log.debug(mainboard_string)
+}
+
+try_get_value_2 :: proc(mainboard: ^Mainboard, i: int) -> (bool, rune) {
+	if i < 0 || i > mainboard.width * mainboard.height {
+		return false, 0
+	}
+
+	return true, mainboard.data[i]
 }
 
 try_get_value :: proc(mainboard: ^Mainboard, x: int, y: int) -> (bool, rune) {
@@ -253,7 +265,7 @@ part1 :: proc(width: int, height: int, mainboard_data: []rune) {
 	fmt.println(print_time)
 }
 
-init_direction :: proc(field : rune) -> [2]int {
+init_direction :: proc(field: rune) -> [2]int {
 
 	direction := [2]int{0, 0}
 
@@ -272,41 +284,56 @@ init_direction :: proc(field : rune) -> [2]int {
 		direction = [2]int{-1, 0}
 	}
 
-    return direction
+	return direction
 }
 
-get_new_direction :: proc(field : rune, previous_direction : [2]int) -> [2]int {
-
-	direction := [2]int{0, 0}
+get_new_direction :: proc(field: rune, previous_direction: [2]int) -> (bool, [2]int) {
 
 	switch field {
 	case '-':
-		return previous_direction
+		if previous_direction.x == 0 {
+			return false, previous_direction
+		}
+		return true, previous_direction
 	case '|':
-		return previous_direction
+		if previous_direction.y == 0 {
+			return false, previous_direction
+		}
+		return true, previous_direction
 	case 'J':
-		if previous_direction.x == 0 {
-            return [2]int {-1, 0}
-        }
-        return [2]int { 0, -1 }
+		if previous_direction == {0, 1} {
+			return true, [2]int{-1, 0}
+		}
+		if previous_direction == {1, 0} {
+			return true, [2]int{0, -1}
+		}
+		return false, previous_direction
 	case 'F':
-		if previous_direction.x == 0 {
-            return [2]int {1, 0}
-        }
-        return [2]int { 0, 1 }
+		if previous_direction == {0, -1} {
+			return true, [2]int{1, 0}
+		}
+		if previous_direction == {-1, 0} {
+			return true, [2]int{0, 1}
+		}
 	case 'L':
-		if previous_direction.x == 0 {
-            return [2]int {1, 0}
-        }
-        return [2]int { 0, -1 }
+		if previous_direction == {0, 1} {
+			return true, [2]int{1, 0}
+		}
+		if previous_direction == {-1, 0} {
+			return true, [2]int{0, -1}
+		}
+		return false, previous_direction
 	case '7':
-		if previous_direction.x == 0 {
-            return [2]int {-1, 0}
-        }
-        return [2]int { 0, 1 }
+		if previous_direction == {0, -1} {
+			return true, [2]int{-1, 0}
+		}
+		if previous_direction == {1, 0} {
+			return true, [2]int{0, 1}
+		}
+		return false, previous_direction
 	}
 
-    return previous_direction
+	return false, previous_direction
 }
 
 is_circle :: proc(mainboard: ^Mainboard) -> bool {
@@ -326,59 +353,146 @@ is_circle :: proc(mainboard: ^Mainboard) -> bool {
 		}
 	}
 
-    direction := init_direction(start_field)
-    current_pos := start_pos
-    current_field := mainboard.data[current_pos]
-    visited_fields := 0
+	direction := init_direction(start_field)
+	current_pos := start_pos
+	current_field := mainboard.data[current_pos]
+	visited_fields := 0
 
-    log.debug(current_pos)
-    for {
-        current_pos = current_pos + (direction.y * mainboard.width + direction.x)
-        visited_fields += 1
-        previous_field := current_field
-        current_field = mainboard.data[current_pos]
+	for {
+		current_pos = current_pos + (direction.y * mainboard.width + direction.x)
+		if current_pos < 0 || current_pos > mainboard.width * mainboard.height {
+			return false
+		}
+		visited_fields += 1
+		previous_field := current_field
+		current_field = mainboard.data[current_pos]
 
-        log.debug(current_pos, visited_fields)
-        if visited_fields > mainboard.width * mainboard.height {
-            return false
-        }
-        if current_pos == start_pos && visited_fields == mainboard.width * mainboard.height  - mainboard.walls_count {
-            return true
-        }
+		if visited_fields > mainboard.width * mainboard.height {
+			return false
+		}
+		if current_pos == start_pos &&
+		   visited_fields == mainboard.width * mainboard.height - mainboard.walls_count {
+			return true
+		}
 
-        if current_field == '.' || current_field == '#' 
-        {
-            log.debug("can't go further")
-            return false
-        }
+		if current_pos == start_pos {
+			return false
+		}
 
-        direction = get_new_direction(current_field, direction)
+		if current_field == '.' || current_field == '#' {
+			log.debug("can't go further")
+			return false
+		}
 
-    }
+		ok, new_direction := get_new_direction(current_field, direction)
+
+		if !ok {
+			return false
+		}
+
+		direction = new_direction
+
+	}
 	return false
 }
 
-part2 :: proc(width: int, height: int, mainboard_data: []rune, walls_count : int) {
+try_reconstruct_entire_circle :: proc(mainboard: ^Mainboard) -> bool {
+	pos_to_modify := 0
+	found_pos := false
+	traces_to_check: [3]rune
 
-	mainboard := Mainboard {
-		data   = mainboard_data,
-		width  = width,
-		height = height,
-        walls_count = walls_count
+	for i := 0; i < mainboard.width * mainboard.height; i += 1 {
+		if mainboard.data[i] == '.' {
+			if ok, field_above := try_get_value_2(mainboard, i - mainboard.width); ok {
+				if field_above == '|' || field_above == 'F' || field_above == '7' {
+					pos_to_modify = i
+					found_pos = true
+					traces_to_check = [3]rune{'|', 'L', 'J'}
+					break
+				}
+			}
+
+			if ok, field_below := try_get_value_2(mainboard, i + mainboard.width); ok {
+				if field_below == '|' || field_below == 'J' || field_below == 'L' {
+					pos_to_modify = i
+					found_pos = true
+					traces_to_check = [3]rune{'|', 'F', '7'}
+					break
+				}
+			}
+
+			if i % mainboard.width != 0 {
+				if ok, field_left := try_get_value_2(mainboard, i - 1); ok {
+					if field_left == '-' || field_left == 'F' || field_left == 'L' {
+						pos_to_modify = i
+						found_pos = true
+						traces_to_check = [3]rune{'-', 'J', '7'}
+						break
+					}
+				}
+			}
+
+			if (i + 1) % mainboard.width != 0 {
+				if ok, field_right := try_get_value_2(mainboard, i + 1); ok {
+					if field_right == '-' || field_right == 'J' || field_right == '7' {
+						pos_to_modify = i
+						found_pos = true
+						traces_to_check = [3]rune{'-', 'F', 'L'}
+						break
+					}
+				}
+			}
+		}
 	}
 
-	reconstruct(&mainboard)
-	mainboard.data[1 * mainboard.width + 2] = '|'
-	reconstruct(&mainboard)
-	log.debug("AFTER manually setting one field")
-	print(&mainboard)
-    log.debug(is_circle(&mainboard))
+	if !found_pos {
+		return false
+	}
 
-    mainboard.data[3 * mainboard.width + 1] = '7'
+	log.debug("position to modify", pos_to_modify)
+
+	for trace in traces_to_check {
+
+		new_mainboard := Mainboard {
+			width       = mainboard.width,
+			height      = mainboard.height,
+			data        = slice.clone(mainboard.data),
+			walls_count = mainboard.walls_count,
+		}
+		defer (delete(new_mainboard.data))
+		new_mainboard.data[pos_to_modify] = trace
+		reconstruct(&new_mainboard)
+		is_circle := is_circle(&new_mainboard)
+		log.debug(is_circle)
+		if is_circle {
+			print(&new_mainboard)
+
+			fmt.println(get_print_time(&new_mainboard))
+			return true
+		}
+
+		success := try_reconstruct_entire_circle(&new_mainboard)
+		if success {
+			return true
+		}
+	}
+	return false
+}
+
+part2 :: proc(width: int, height: int, mainboard_data: []rune, walls_count: int) {
+
+	mainboard := Mainboard {
+		data        = mainboard_data,
+		width       = width,
+		height      = height,
+		walls_count = walls_count,
+	}
+
+	// initial reconstruction - no need to modify any fields
 	reconstruct(&mainboard)
-	log.debug("AFTER reconstructing again")
-	print(&mainboard)
-    log.debug(is_circle(&mainboard))
+
+	try_reconstruct_entire_circle(&mainboard)
+
 }
 
 main :: proc() {
@@ -393,7 +507,7 @@ main :: proc() {
 	logger := log.create_console_logger(min_level, opts)
 	context.logger = logger
 
-	input := helpers.Load(9, test = true, input_id = 1)
+	input := helpers.Load(9, test = true, input_id = 3)
 
 	// log.debug(input)
 
@@ -402,14 +516,14 @@ main :: proc() {
 
 	mainboard_data := make([]rune, width * height)
 
-    walls_count := 0
+	walls_count := 0
 	log.debug(width, height)
 	for line, row_index in input {
 		for rune, column_index in line {
 			mainboard_data[row_index * width + column_index] = rune
-            if rune == '#' {
-                walls_count += 1
-            }
+			if rune == '#' {
+				walls_count += 1
+			}
 		}
 	}
 
