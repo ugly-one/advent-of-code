@@ -122,8 +122,8 @@ main :: proc() {
 	defer (queue.destroy(&tiles_to_check))
 
 	// add all damaged traces to be checked
-	for line, row_index in input {
-		for rune, column_index in line {
+	for row_index:=0; row_index < height; row_index += 1{
+		for column_index:=0; column_index < width; column_index +=1 {
 			ok, value := try_get_value(&mainboard, column_index, row_index)
 			if value == '.' {
 				queue.push_back(
